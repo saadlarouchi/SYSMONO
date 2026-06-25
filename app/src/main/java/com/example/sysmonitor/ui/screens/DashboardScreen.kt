@@ -152,7 +152,8 @@ fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
                     Spacer(Modifier.height(28.dp))
                     SystemStatusBadge(
                         isLoading = uiState.isLoading,
-                        hasError  = uiState.metrics == null && !uiState.isLoading
+                        hasError  = uiState.metrics == null && !uiState.isLoading,
+                        statusText = uiState.systemStatus
                     )
                     Spacer(Modifier.height(24.dp))
 
@@ -191,7 +192,7 @@ fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
                             )
                         )
                         Spacer(Modifier.height(14.dp))
-                        ActivityPlaceholderCard()
+                        ActivityPlaceholderCard(uiState.recentEvents)
                     }
 
                     Spacer(Modifier.height(40.dp))
@@ -255,10 +256,12 @@ private fun DashboardHeader() {
 // ─────────────────────────────────────────
 
 @Composable
-private fun SystemStatusBadge(isLoading: Boolean, hasError: Boolean) {
+private fun SystemStatusBadge(isLoading: Boolean, hasError: Boolean, statusText: String) {
     val (color, text) = when {
         isLoading -> Color(0xFF7A8BA0) to "Chargement en cours…"
         hasError  -> Color(0xFFFF4D6D) to "Système non disponible"
+        statusText == "Critique" -> Color(0xFFFF4D6D) to "Système en état Critique"
+        statusText == "Dégradé" -> Color(0xFFFFA500) to "Système Dégradé"
         else      -> Color(0xFF00D4AA) to "Système opérationnel"
     }
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -592,7 +595,7 @@ private fun ErrorCard(onRetry: () -> Unit) {
 // ─────────────────────────────────────────
 
 @Composable
-private fun ActivityPlaceholderCard() {
+private fun ActivityPlaceholderCard(events: List<com.example.sysmonitor.data.model.GlobalEvent>) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -601,69 +604,70 @@ private fun ActivityPlaceholderCard() {
             .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(20.dp))
             .padding(20.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            repeat(3) { index ->
-                Row(
-                    modifier              = Modifier.fillMaxWidth(),
-                    verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when (index) {
-                                    0    -> Color(0x1A00C2FF)
-                                    1    -> Color(0x1A00D4AA)
-                                    else -> Color(0x1AAB7EFF)
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
+        if (events.isEmpty()) {
+            Text(
+                text = "Aucune activité récente",
+                style = TextStyle(color = Color(0xFF7A8BA0), fontSize = 13.sp),
+                modifier = Modifier.padding(8.dp)
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                events.forEachIndexed { index, event ->
+                    val (title, icon, color) = when (event) {
+                        is com.example.sysmonitor.data.model.GlobalEvent.ServerCreated -> Triple("Serveur Créé: ${event.serverName}", Icons.Outlined.CheckCircle, Color(0xFF00C2FF))
+                        is com.example.sysmonitor.data.model.GlobalEvent.ServerStarted -> Triple("Serveur Démarré", Icons.Outlined.CheckCircle, Color(0xFF00D4AA))
+                        is com.example.sysmonitor.data.model.GlobalEvent.ServerRestarted -> Triple("Redémarrage", Icons.Outlined.Sync, Color(0xFFFFA500))
+                        is com.example.sysmonitor.data.model.GlobalEvent.ServerStopped -> Triple("Serveur Arrêté", Icons.Outlined.Warning, Color(0xFFFF4D6D))
+                        is com.example.sysmonitor.data.model.GlobalEvent.ServerDeleted -> Triple("Serveur Supprimé", Icons.Outlined.Warning, Color(0xFFFF4D6D))
+                        is com.example.sysmonitor.data.model.GlobalEvent.ServerError -> Triple("Erreur Serveur", Icons.Outlined.Warning, Color(0xFFFF4D6D))
+                        is com.example.sysmonitor.data.model.GlobalEvent.AlertCreated -> Triple("Nouvelle Alerte", Icons.Outlined.Warning, Color(0xFFFF7A93))
+                        is com.example.sysmonitor.data.model.GlobalEvent.AlertUpdated -> Triple("Alerte MAJ", Icons.Outlined.Sync, Color(0xFF00C2FF))
+                        is com.example.sysmonitor.data.model.GlobalEvent.ProjectDeployed -> Triple("Projet Déployé", Icons.Outlined.CheckCircle, Color(0xFF00D4AA))
+                        is com.example.sysmonitor.data.model.GlobalEvent.ProjectDeploymentFailed -> Triple("Échec Déploiement", Icons.Outlined.Warning, Color(0xFFFF4D6D))
+                        is com.example.sysmonitor.data.model.GlobalEvent.UserLoggedIn -> Triple("Connexion Utilisateur", Icons.Outlined.CheckCircle, Color(0xFF00C2FF))
+                        is com.example.sysmonitor.data.model.GlobalEvent.UserRegistered -> Triple("Nouvel Utilisateur", Icons.Outlined.CheckCircle, Color(0xFF00D4AA))
+                        is com.example.sysmonitor.data.model.GlobalEvent.UserLoggedOut -> Triple("Déconnexion Utilisateur", Icons.Outlined.CheckCircle, Color(0xFFFFA500))
+                    }
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Icon(
-                            imageVector = when (index) {
-                                0    -> Icons.Outlined.CheckCircle
-                                1    -> Icons.Outlined.Sync
-                                else -> Icons.Outlined.Warning
-                            },
-                            contentDescription = null,
-                            tint = when (index) {
-                                0    -> Color(0xFF00C2FF)
-                                1    -> Color(0xFF00D4AA)
-                                else -> Color(0xFFAB7EFF)
-                            },
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text  = when (index) {
-                                0    -> "Sauvegarde complétée"
-                                1    -> "Synchronisation en cours"
-                                else -> "Alerte mémoire"
-                            },
-                            style = TextStyle(
-                                fontSize   = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color      = Color(0xFFCDD9E5)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(color.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = color,
+                                modifier = Modifier.size(18.dp)
                             )
-                        )
-                        Text(
-                            text  = when (index) {
-                                0    -> "Il y a 2 minutes"
-                                1    -> "En cours"
-                                else -> "Il y a 15 minutes"
-                            },
-                            style = TextStyle(
-                                fontSize = 11.sp,
-                                color    = Color(0xFF4A5C6A)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text  = title,
+                                style = TextStyle(
+                                    fontSize   = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color      = Color(0xFFCDD9E5)
+                                )
                             )
-                        )
+                            Text(
+                                text  = "Récemment",
+                                style = TextStyle(
+                                    fontSize = 11.sp,
+                                    color    = Color(0xFF4A5C6A)
+                                )
+                            )
+                        }
                     }
-                }
-                if (index < 2) {
-                    HorizontalDivider(color = Color(0x0FFFFFFF), thickness = 1.dp)
+                    if (index < events.size - 1) {
+                        HorizontalDivider(color = Color(0x0FFFFFFF), thickness = 1.dp)
+                    }
                 }
             }
         }

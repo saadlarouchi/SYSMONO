@@ -14,12 +14,17 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import com.example.sysmonitor.data.repository.MockDataStore
+import com.example.sysmonitor.data.model.GlobalEvent
 
 data class DashboardUiState(
     val isLoading: Boolean     = false,
     val isRefreshing: Boolean  = false,
     val metrics: MetricsModel? = null,
-    val errorMessage: String?  = null
+    val errorMessage: String?  = null,
+    val systemStatus: String   = "Opérationnel",
+    val recentEvents: List<GlobalEvent> = emptyList()
 )
 
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
@@ -29,18 +34,50 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val tokenManager = TokenManager(application)
 
-    init { startObserving() }
+    private val _recentGlobalEvents = MutableStateFlow<List<GlobalEvent>>(emptyList())
+
+    init { 
+        startObserving()
+        viewModelScope.launch {
+            MockDataStore.globalEvents.collect { event ->
+                _recentGlobalEvents.update { list ->
+                    (listOf(event) + list).take(3)
+                }
+            }
+        }
+    }
 
     private fun startObserving() {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         
-        MockDashboardRepository.metricsFlow
-            .onEach { metrics ->
-                // Small delay to let the shimmer show on first load
-                if (_uiState.value.isLoading) delay(600)
-                _uiState.update { it.copy(isLoading = false, isRefreshing = false, metrics = metrics) }
+        combine(
+            MockDataStore.dashboardMetrics,
+            MockDataStore.alerts,
+            MockDataStore.servers,
+            _recentGlobalEvents
+        ) { metrics, alerts, servers, events ->
+            if (_uiState.value.isLoading) delay(600)
+            
+            val criticalAlerts = alerts.count { it.typeRaw.lowercase() == "critical" }
+            val warningAlerts = alerts.count { it.typeRaw.lowercase() == "warning" }
+            val offlineServers = servers.count { it.statusRaw == "offline" || it.statusRaw == "error" }
+            
+            val status = when {
+                criticalAlerts > 0 || offlineServers > 0 -> "Critique"
+                warningAlerts > 0 -> "Dégradé"
+                else -> "Opérationnel"
             }
-            .launchIn(viewModelScope)
+            
+            _uiState.update { 
+                it.copy(
+                    isLoading = false, 
+                    isRefreshing = false, 
+                    metrics = metrics,
+                    systemStatus = status,
+                    recentEvents = events
+                ) 
+            }
+        }.launchIn(viewModelScope)
     }
 
     fun loadMetrics() {

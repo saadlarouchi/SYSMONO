@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.random.Random
 
 object MockDataStore {
@@ -92,7 +97,7 @@ object MockDataStore {
                 title = "Nouveau serveur",
                 message = "Le serveur ${event.serverName} a été créé.",
                 severity = "SUCCESS",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "SERVER"
             )
             is GlobalEvent.ServerStarted -> NotificationModel(
@@ -100,7 +105,7 @@ object MockDataStore {
                 title = "Serveur démarré",
                 message = "Le serveur ${event.serverName} est maintenant en ligne.",
                 severity = "SUCCESS",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "SERVER"
             )
             is GlobalEvent.ServerRestarted -> NotificationModel(
@@ -108,7 +113,7 @@ object MockDataStore {
                 title = "Redémarrage",
                 message = "Le serveur ${event.serverName} a été redémarré.",
                 severity = "INFO",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "SERVER"
             )
             is GlobalEvent.ServerStopped -> NotificationModel(
@@ -116,7 +121,7 @@ object MockDataStore {
                 title = "Serveur arrêté",
                 message = "Le serveur ${event.serverName} a été arrêté.",
                 severity = "WARNING",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "SERVER"
             )
             is GlobalEvent.ServerDeleted -> NotificationModel(
@@ -124,7 +129,7 @@ object MockDataStore {
                 title = "Serveur supprimé",
                 message = "Le serveur ${event.serverName} a été supprimé.",
                 severity = "WARNING",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "SERVER"
             )
             is GlobalEvent.ServerError -> NotificationModel(
@@ -132,7 +137,7 @@ object MockDataStore {
                 title = "Erreur Serveur",
                 message = "Le serveur ${event.serverName} a rencontré une erreur : ${event.reason}",
                 severity = "CRITICAL",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "SERVER"
             )
             is GlobalEvent.AlertCreated -> NotificationModel(
@@ -140,7 +145,7 @@ object MockDataStore {
                 title = "Nouvelle alerte",
                 message = event.title,
                 severity = "CRITICAL",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "ALERT"
             )
             is GlobalEvent.AlertUpdated -> NotificationModel(
@@ -148,7 +153,7 @@ object MockDataStore {
                 title = "Alerte mise à jour",
                 message = "${event.title} est maintenant ${event.status}.",
                 severity = "INFO",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "ALERT"
             )
             is GlobalEvent.ProjectDeployed -> NotificationModel(
@@ -156,7 +161,7 @@ object MockDataStore {
                 title = "Projet déployé",
                 message = "Le projet ${event.projectName} a été déployé.",
                 severity = "SUCCESS",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "PROJECT"
             )
             is GlobalEvent.ProjectDeploymentFailed -> NotificationModel(
@@ -164,7 +169,7 @@ object MockDataStore {
                 title = "Échec du déploiement",
                 message = "Le déploiement du projet ${event.projectName} a échoué.",
                 severity = "CRITICAL",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "PROJECT"
             )
             is GlobalEvent.UserLoggedIn -> NotificationModel(
@@ -172,7 +177,7 @@ object MockDataStore {
                 title = "Connexion",
                 message = "L'utilisateur ${event.email} s'est connecté.",
                 severity = "INFO",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "AUTH"
             )
             is GlobalEvent.UserRegistered -> NotificationModel(
@@ -180,7 +185,7 @@ object MockDataStore {
                 title = "Nouvel Utilisateur",
                 message = "L'utilisateur ${event.email} s'est inscrit.",
                 severity = "SUCCESS",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "AUTH"
             )
             is GlobalEvent.UserLoggedOut -> NotificationModel(
@@ -188,7 +193,7 @@ object MockDataStore {
                 title = "Déconnexion",
                 message = "L'utilisateur ${event.email} s'est déconnecté.",
                 severity = "INFO",
-                timestamp = "A l'instant",
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
                 source = "AUTH"
             )
         }
@@ -222,28 +227,61 @@ object MockDataStore {
     }
 
     private fun evolveState() {
-        // Evolve Servers
+        // Helper for realistic time
+        val currentTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+
+        // Evolve Servers based on profiles
         _servers.update { currentServers ->
             currentServers.map { server ->
                 if (server.statusRaw == "online") {
                     if (Math.random() < 0.02) {
-                        // 2% chance to randomly restart
                         addLog("INFO", "SERVER", "Redémarrage spontané du serveur ${server.name}", server = server.name)
                         pushEvent(GlobalEvent.ServerRestarted(server.id, server.name))
                         server.copy(statusRaw = "restarting", cpuUsage = 0f, ramUsage = 0f)
                     } else if (Math.random() < 0.01) {
-                        // 1% chance to randomly stop
                         addLog("WARNING", "SERVER", "Arrêt spontané du serveur ${server.name}", server = server.name)
                         pushEvent(GlobalEvent.ServerStopped(server.id, server.name))
                         server.copy(statusRaw = "stopped", cpuUsage = 0f, ramUsage = 0f)
                     } else {
-                        val newCpu = (server.cpuUsage + Math.random().toFloat() * 10 - 5).coerceIn(5f, 98f)
-                        val newRam = (server.ramUsage + Math.random().toFloat() * 4 - 2).coerceIn(10f, 98f)
+                        // Profiles based on name
+                        val isDb = server.name.contains("db", ignoreCase = true)
+                        val isWeb = server.name.contains("web", ignoreCase = true)
+                        val isWorker = server.name.contains("worker", ignoreCase = true) || server.name.contains("job", ignoreCase = true)
+                        val isCache = server.name.contains("cache", ignoreCase = true) || server.name.contains("redis", ignoreCase = true)
+
+                        var cpuBase = server.cpuUsage
+                        var ramBase = server.ramUsage
+
+                        when {
+                            isDb -> {
+                                cpuBase = (cpuBase + Math.random().toFloat() * 6 - 3).coerceIn(10f, 100f)
+                                ramBase = (ramBase + Math.random().toFloat() * 4 - 1).coerceIn(40f, 100f) // High RAM
+                            }
+                            isWeb -> {
+                                cpuBase = (cpuBase + Math.random().toFloat() * 15 - 7.5f).coerceIn(5f, 100f) // Spiky CPU
+                                ramBase = (ramBase + Math.random().toFloat() * 5 - 2.5f).coerceIn(20f, 100f)
+                            }
+                            isWorker -> {
+                                cpuBase = (cpuBase + Math.random().toFloat() * 8 - 2).coerceIn(40f, 100f) // High CPU
+                                ramBase = (ramBase + Math.random().toFloat() * 4 - 2).coerceIn(15f, 100f)
+                            }
+                            isCache -> {
+                                cpuBase = (cpuBase + Math.random().toFloat() * 2 - 1).coerceIn(2f, 100f) // Low CPU
+                                ramBase = (ramBase + Math.random().toFloat() * 2 - 0.5f).coerceIn(60f, 100f) // Very high RAM
+                            }
+                            else -> {
+                                cpuBase = (cpuBase + Math.random().toFloat() * 10 - 5).coerceIn(5f, 100f)
+                                ramBase = (ramBase + Math.random().toFloat() * 4 - 2).coerceIn(10f, 100f)
+                            }
+                        }
                         
-                        // Simulate random failure if CPU hits near max
-                        if (newCpu > 96f && Math.random() > 0.5) {
-                            addLog("ERROR", "SERVER", "Charge CPU critique, panne du serveur ${server.name}", server = server.name)
-                            pushEvent(GlobalEvent.ServerError(server.id, server.name, "Charge CPU critique (${newCpu.toInt()}%)"))
+                        val newCpu = cpuBase
+                        val newRam = ramBase
+                        
+                        // Simulate random failure if CPU or RAM hits max
+                        if ((newCpu > 96f || newRam > 96f) && Math.random() > 0.8) {
+                            addLog("ERROR", "SERVER", "Surcharge critique, panne du serveur ${server.name}", server = server.name)
+                            pushEvent(GlobalEvent.ServerError(server.id, server.name, "Surcharge critique (CPU: ${newCpu.toInt()}%, RAM: ${newRam.toInt()}%)"))
                             server.copy(statusRaw = "error", cpuUsage = newCpu, ramUsage = newRam)
                         } else {
                             server.copy(cpuUsage = newCpu, ramUsage = newRam)
@@ -346,7 +384,7 @@ object MockDataStore {
                 val cpuId = "auto-cpu-${server.id}"
                 if (server.cpuUsage > 90f) {
                     if (newAlerts.none { it.id == cpuId }) {
-                        newAlerts = listOf(AlertModel(cpuId, "Surcharge CPU", "Le CPU de ${server.name} est à ${server.cpuUsage.toInt()}%", "critical", "A l'instant", "Active", server.name)) + newAlerts
+                        newAlerts = listOf(AlertModel(cpuId, "Surcharge CPU", "Le CPU de ${server.name} est à ${server.cpuUsage.toInt()}%", "critical", currentTime, "Active", server.name)) + newAlerts
                         addLog("WARNING", "ALERT", "Surcharge CPU sur ${server.name}", server = server.name)
                         pushEvent(GlobalEvent.AlertCreated(cpuId, "Surcharge CPU sur ${server.name}"))
                     }
@@ -362,7 +400,7 @@ object MockDataStore {
                 val ramId = "auto-ram-${server.id}"
                 if (server.ramUsage > 90f) {
                     if (newAlerts.none { it.id == ramId }) {
-                        newAlerts = listOf(AlertModel(ramId, "Surcharge Mémoire", "La RAM de ${server.name} est à ${server.ramUsage.toInt()}%", "warning", "A l'instant", "Active", server.name)) + newAlerts
+                        newAlerts = listOf(AlertModel(ramId, "Surcharge Mémoire", "La RAM de ${server.name} est à ${server.ramUsage.toInt()}%", "warning", currentTime, "Active", server.name)) + newAlerts
                         addLog("WARNING", "ALERT", "Surcharge RAM sur ${server.name}", server = server.name)
                         pushEvent(GlobalEvent.AlertCreated(ramId, "Surcharge RAM sur ${server.name}"))
                     }
@@ -378,7 +416,7 @@ object MockDataStore {
                 val offlineId = "auto-off-${server.id}"
                 if (server.statusRaw == "offline" || server.statusRaw == "error") {
                     if (newAlerts.none { it.id == offlineId }) {
-                        newAlerts = listOf(AlertModel(offlineId, "Serveur Injoignable", "Le serveur ${server.name} est ${server.statusRaw}", "critical", "A l'instant", "Active", server.name)) + newAlerts
+                        newAlerts = listOf(AlertModel(offlineId, "Serveur Injoignable", "Le serveur ${server.name} est ${server.statusRaw}", "critical", currentTime, "Active", server.name)) + newAlerts
                         addLog("ERROR", "ALERT", "Serveur Injoignable: ${server.name}", server = server.name)
                         pushEvent(GlobalEvent.AlertCreated(offlineId, "Serveur ${server.name} Injoignable"))
                     }
@@ -396,7 +434,7 @@ object MockDataStore {
                 val projOfflineId = "auto-proj-${project.id}"
                 if (project.health == "Offline" || project.health == "Degraded") {
                     if (newAlerts.none { it.id == projOfflineId }) {
-                        newAlerts = listOf(AlertModel(projOfflineId, "Projet ${project.health}", "Le projet ${project.name} est ${project.health}", "warning", "A l'instant", "Active", project.server?.name, project.name)) + newAlerts
+                        newAlerts = listOf(AlertModel(projOfflineId, "Projet ${project.health}", "Le projet ${project.name} est ${project.health}", "warning", currentTime, "Active", project.server?.name, project.name)) + newAlerts
                         addLog("WARNING", "ALERT", "Projet ${project.name} est ${project.health}", project = project.name)
                         pushEvent(GlobalEvent.AlertCreated(projOfflineId, "Projet ${project.name} ${project.health}"))
                     }
@@ -417,9 +455,10 @@ object MockDataStore {
     // INTERNAL HELPERS
     // ─────────────────────────────────────────
     fun addLog(level: String, source: String, message: String, server: String? = null, project: String? = null) {
+        val currentTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         val newLog = LogModel(
             id = "log-${System.currentTimeMillis()}",
-            timestamp = "A l'instant",
+            timestamp = currentTime,
             levelRaw = level,
             sourceRaw = source,
             message = message,
@@ -435,12 +474,13 @@ object MockDataStore {
     }
 
     private fun addAlert(title: String, description: String, type: String, server: String? = null, project: String? = null) {
+        val currentTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         val newAlert = AlertModel(
             id = "alt-${System.currentTimeMillis()}",
             title = title,
             description = description,
             typeRaw = type,
-            date = "A l'instant",
+            date = currentTime,
             status = "Active",
             server = server,
             project = project
