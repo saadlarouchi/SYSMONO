@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,8 +41,8 @@ fun ServerCreateScreen(
     var osError     by remember { mutableStateOf<String?>(null) }
 
     // Navigate back on success
-    LaunchedEffect(uiState.success) {
-        if (uiState.success) {
+    LaunchedEffect(uiState.isSuccess) {
+        if (uiState.isSuccess) {
             viewModel.resetCreateState()
             onCreatedSuccess()
         }
@@ -108,7 +108,7 @@ fun ServerCreateScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Retour",
                         tint = Color(0xFF7A8BA0),
                         modifier = Modifier.size(20.dp)
@@ -230,12 +230,10 @@ fun ServerCreateScreen(
                         onClick = {
                             if (validate()) {
                                 viewModel.createServer(
-                                    CreateServerRequest(
-                                        name      = name,
-                                        ipAddress = ipAddress,
-                                        os        = os,
-                                        location  = location
-                                    )
+                                    name      = name,
+                                    ipAddress = ipAddress,
+                                    os        = os,
+                                    location  = location
                                 )
                             }
                         }

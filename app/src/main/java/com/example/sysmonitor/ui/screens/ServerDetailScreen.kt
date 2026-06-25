@@ -5,7 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,6 +36,7 @@ fun ServerDetailScreen(
     LaunchedEffect(serverId) {
         viewModel.loadServerDetail(serverId)
     }
+
 
     LaunchedEffect(uiState.actionSuccess) {
         uiState.actionSuccess?.let {
@@ -119,11 +120,11 @@ fun ServerDetailScreen(
                 }
                 uiState.server != null -> {
                     ServerDetailContent(
-                        server = uiState.server!!,
-                        actionLoading = uiState.actionLoading,
-                        onBack = onNavigateBack,
-                        onRestart = { showRestartDialog = true },
-                        onStop = { showStopDialog = true }
+                        server        = uiState.server!!,
+                        actionLoading = uiState.isActionLoading,
+                        onBack        = onNavigateBack,
+                        onRestart     = { showRestartDialog = true },
+                        onStop        = { showStopDialog = true }
                     )
                 }
             }
@@ -161,7 +162,7 @@ private fun ServerDetailContent(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.ArrowBack,
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Retour",
                     tint = Color(0xFF7A8BA0),
                     modifier = Modifier.size(20.dp)
@@ -198,13 +199,13 @@ private fun ServerDetailContent(
                     label = "Système",
                     value = server.os
                 )
-                Divider(color = Color(0x0FFFFFFF))
+                HorizontalDivider(color = Color(0x0FFFFFFF))
                 DetailRow(
                     icon = Icons.Outlined.LocationOn,
                     label = "Localisation",
                     value = server.location
                 )
-                Divider(color = Color(0x0FFFFFFF))
+                HorizontalDivider(color = Color(0x0FFFFFFF))
                 DetailRow(
                     icon = Icons.Outlined.Schedule,
                     label = "Uptime",
